@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jogo da Velha</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0; padding: 0;
+      display: flex; flex-direction: column; min-height: 100vh;
+      background: linear-gradient(180deg,#e0f2fe,#fef9c3); /* Azul claro + amarelo claro */
+      color: #111;
+    }
+
+    header {
+      display:flex; align-items:center; justify-content:space-between;
+      gap: 12px; padding: 12px 18px;
+      background: #1d4ed8; /* Azul forte */
+      color: rgb(250, 248, 248);
+    }
+    .score { display:flex; gap: 18px; align-items:center; }
+    .player {
+      display:flex; flex-direction:column; align-items:center; min-width:120px;
+      background:#fef9c3; /* amarelo claro */
+      color:#111;
+      padding:8px 12px; border-radius:10px;
+      box-shadow:0 2px 6px rgba(0,0,0,0.1);
+    }
+    .player .name { font-weight:700; }
+    .player .points { font-size:20px; margin-top:6px; }
+
+    main { flex:1; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .game-area { width:360px; max-width:90vw; }
+
+    .board {
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:8px;
+      margin-top:12px;
+    }
+    .cell {
+      width:100%; aspect-ratio:1 / 1;
+      background: #fefce8; /* amarelo muito claro */
+      display:flex; align-items:center; justify-content:center;
+      font-size:48px; font-weight:800; border-radius:8px; cursor:pointer;
+      user-select:none; box-shadow:0 3px 0 rgba(0,0,0,0.08) inset;
+      color: red; /* deixa X e O vermelhos */
+    }
+    .cell.disabled { cursor: not-allowed; opacity:0.7; }
+
+    .controls { display:flex; gap:8px; margin-top:12px; justify-content:space-between; align-items:center; }
+    .message { font-weight:600; }
+    button { padding:8px 12px; border-radius:8px; border:0; cursor:pointer; font-weight:700; }
+    .btn-primary { background:#4c2cef; color:white; } /* azul */
+    .btn-ghost { background:white; border:2px solid #facc15; color:#1d4ed8; } /* amarelo borda */
+
+    .overlay {
+      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+      background: rgba(0,0,0,0.45); z-index:50;
+    }
+    .start-box {
+      width:320px; background:white; padding:18px; border-radius:12px; text-align:center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    input[type="number"] { width:80px; padding:6px 8px; border-radius:8px; border:1px solid #ddd; }
+
+    @media (min-width:600px) {
+      .game-area { width:480px; }
+      .cell { font-size:56px; }
+    }
+  
+</style>
+
+</head>
+<body>
+  <!-- overlay inicial -->
+  <div id="start-screen" class="overlay" aria-hidden="false">
+    <div class="start-box">
+      <h2>Jogo da Velha</h2>
+      <p>Defina quantas vidas cada jogador terá e pressione Start.</p>
+      <div style="margin:12px 0;">
+        <label for="input-lives">Vidas por jogador:</label>
+        <input id="input-lives" type="number" min="1" max="10" value="3" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:center; margin-top:8px;">
+        <button id="start-btn" class="btn-primary">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="score">
+      <div class="player" id="player-x">
+        <div class="name">Jogador X</div>
+        <div class="points" id="points-x">0 pts</div>
+        <div class="lives" id="lives-x">Vidas: 0</div>
+      </div>
+      <div class="player" id="player-o">
+        <div class="name">Jogador O</div>
+        <div class="points" id="points-o">0 pts</div>
+        <div class="lives" id="lives-o">Vidas: 0</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <div class="message" id="round-message">Aguardando início...</div>
+      <button id="next-round-btn" class="btn-primary" style="display:none;">Próxima Rodada</button>
+      <button id="reset-btn" class="btn-ghost">Reiniciar Jogo</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="game-area">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div id="turn-indicator">Vez: -</div>
+        <div>Rodada: <span id="round-count">0</span></div>
+      </div>
+      <div id="board" class="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+      </div>
+      <div class="controls">
+        <div style="display:flex; gap:8px;">  
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="gameover-screen" class="overlay" style="display:none;">
+    <div class="start-box">
+      <h2>Fim de Jogo</h2>
+      <p id="gameover-text"></p>
+      <div style="display:flex; gap:8px; justify-content:center; margin-top:12px;">
+        <button id="restart-match" class="btn-primary">Reiniciar Partida</button>
+        <button id="close-gameover" class="btn-ghost">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const cells = Array.from(document.querySelectorAll('.cell'));
+    const startScreen = document.getElementById('start-screen');
+    const startBtn = document.getElementById('start-btn');
+    const startReset = document.getElementById('start-reset');
+    const inputLives = document.getElementById('input-lives');
+    const pointsXEl = document.getElementById('points-x');
+    const pointsOEl = document.getElementById('points-o');
+    const livesXEl = document.getElementById('lives-x');
+    const livesOEl = document.getElementById('lives-o');
+    const roundMessage = document.getElementById('round-message');
+    const turnIndicator = document.getElementById('turn-indicator');
+    const nextRoundBtn = document.getElementById('next-round-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const roundCountEl = document.getElementById('round-count');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const gameoverText = document.getElementById('gameover-text');
+    const restartMatchBtn = document.getElementById('restart-match');
+    const closeGameoverBtn = document.getElementById('close-gameover');
+    const toggleStartingBtn = document.getElementById('toggle-starting');
+    const undoBtn = document.getElementById('undo-btn');
+
+    let boardState = Array(9).fill('');
+    let currentPlayer = 'X';
+    let xPoints = 0, oPoints = 0, livesX = 0, livesO = 0;
+    let gameActive = false, roundCount = 0, lastMove = null;
+
+    const winningCombinations = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function updateUI(){
+      pointsXEl.textContent = `${xPoints} pts`;
+      pointsOEl.textContent = `${oPoints} pts`;
+      livesXEl.textContent = `Vidas: ${livesX}`;
+      livesOEl.textContent = `Vidas: ${livesO}`;
+      turnIndicator.textContent = gameActive ? `Vez: ${currentPlayer}` : `Vez: -`;
+      roundCountEl.textContent = roundCount;
+      undoBtn.disabled = !lastMove;
+    }
+
+    function startMatch(){
+      const vidas = parseInt(inputLives.value,10);
+      xPoints=0; oPoints=0; roundCount=0;
+      livesX = vidas; livesO = vidas;
+      startScreen.style.display='none';
+      resetBoard();
+      gameActive=true;
+      roundMessage.textContent='Jogo iniciado!';
+      updateUI();
+    }
+
+    function resetBoard(){
+      boardState = Array(9).fill('');
+      cells.forEach(c=>{c.textContent=''; c.classList.remove('disabled');});
+      lastMove=null;
+      gameActive=true;
+      roundCount++;
+      nextRoundBtn.style.display='none';
+      roundMessage.textContent=`Rodada ${roundCount} - Jogador ${currentPlayer} começa.`;
+      updateUI();
+    }
+
+    function checkResult(){
+      for(const [a,b,c] of winningCombinations){
+        if(boardState[a] && boardState[a]===boardState[b] && boardState[a]===boardState[c]){
+          return boardState[a];
+        }
+      }
+      return boardState.includes('')?null:'draw';
+    }
+
+    function handleWin(winner){
+      if(winner==='X'){xPoints++; livesO--;} else {oPoints++; livesX--;}
+      roundMessage.textContent=`Jogador ${winner} venceu!`;
+      gameActive=false;
+      cells.forEach(c=>c.classList.add('disabled'));
+      nextRoundBtn.style.display='inline-block';
+      updateUI();
+      if(livesX<=0||livesO<=0){
+        endMatch(winner);
+      }
+    }
+
+    function handleDraw(){
+      roundMessage.textContent='Empate!';
+      gameActive=false;
+      cells.forEach(c=>c.classList.add('disabled'));
+      nextRoundBtn.style.display='inline-block';
+      updateUI();
+    }
+
+    function endMatch(winner){
+      gameoverText.textContent=`Jogador ${winner} venceu a partida! Placar final — X:${xPoints} | O:${oPoints}`;
+      gameoverScreen.style.display='flex';
+      roundMessage.textContent='Partida encerrada.';
+    }
+
+    function onCellClick(e){
+      const idx = parseInt(e.currentTarget.dataset.index,10);
+      if(!gameActive||boardState[idx]) return;
+      boardState[idx]=currentPlayer;
+      e.currentTarget.textContent=currentPlayer;
+      e.currentTarget.classList.add('disabled');
+      lastMove={index:idx,player:currentPlayer};
+      const result=checkResult();
+      if(result==='X'||result==='O'){handleWin(result);}
+      else if(result==='draw'){handleDraw();}
+      else{currentPlayer=currentPlayer==='X'?'O':'X'; roundMessage.textContent=`Vez do jogador ${currentPlayer}`;}
+      updateUI();
+    }
+
+    cells.forEach(c=>c.addEventListener('click',onCellClick));
+    startBtn.addEventListener('click',startMatch);
+    resetBtn.addEventListener('click',()=>location.reload());
+    nextRoundBtn.addEventListener('click',()=>{currentPlayer=currentPlayer==='X'?'O':'X'; resetBoard();});
+    restartMatchBtn.addEventListener('click',()=>location.reload());
+    closeGameoverBtn.addEventListener('click',()=>gameoverScreen.style.display='none');
+  </script>
+</body>
+</html>
